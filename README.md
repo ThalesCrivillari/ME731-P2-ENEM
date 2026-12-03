@@ -43,7 +43,6 @@ analise.R            R script: reads the data, prints every number in the report
 dados_por_rede/      municipality averages by year (total, public and private schools)
 figuras/             figures produced by analise.R
 P2_relatorio.pdf     final report (Portuguese)
-relatorio/           LaTeX source of the report and the figures it uses
 ```
 
 ## How to reproduce
@@ -55,8 +54,6 @@ Rscript analise.R
 ```
 
 The bootstrap uses a fixed seed (`set.seed(236312)`), so every run gives the same numbers as the report. The full run takes a few minutes.
-
-To rebuild the PDF, compile `relatorio/relatorio.tex` with pdfLaTeX (or upload the `relatorio/` folder to Overleaf).
 
 ## References
 
