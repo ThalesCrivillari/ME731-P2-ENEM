@@ -1,0 +1,560 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------------------
+% Pacotes
+% ---------------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{cmap}              % texto copiavel (acentos) no PDF
+\usepackage{lmodern}
+\usepackage[brazil]{babel}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{booktabs,array,tabularx}
+\usepackage{adjustbox}  % tabelas largas cabem na largura da pagina
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{float}
+\usepackage[round,authoryear]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small ME731 --- Análise Multivariada}
+\fancyhead[R]{\small Projeto 2: o ENEM antes e depois do ChatGPT}
+\fancyfoot[C]{\thepage}
+
+% Figuras geradas pelo analise.R (pasta figuras/)
+\graphicspath{{figuras/}{../figuras/}}
+% \figura{arquivo}{legenda}{rotulo}{largura}
+\newcommand{\figura}[4]{\begin{figure}[htbp]\centering\includegraphics[width=#4\linewidth]{#1}\caption{#2}\label{#3}\end{figure}}
+
+\newcommand{\Z}{\bm{Z}}
+\newcommand{\R}{\bm{R}}
+\newcommand{\e}{\bm{e}}
+\newcommand{\E}{\bm{E}}
+\newcommand{\z}{\bm{z}}
+\newcommand{\y}{\bm{y}}
+
+\begin{document}
+
+% ===========================================================================
+% CAPA
+% ===========================================================================
+\begin{titlepage}
+\centering
+\includegraphics[height=2.6cm]{logo_unicamp.png}\hfill\includegraphics[height=2.2cm]{logo_imecc.png}\par
+\vspace{0.8cm}
+{\large Universidade Estadual de Campinas\\
+Instituto de Matemática, Estatística e Computação Científica\\[0.4cm]
+ME731 --- Análise Multivariada\\
+Prof. Aluísio de Souza Pinheiro\par}
+\vfill
+{\LARGE\bfseries O que mudou na redação do ENEM depois do ChatGPT?\par}
+\vspace{0.4cm}
+{\large Uma leitura das notas por componentes principais e pelos ângulos entre variáveis, componentes e anos\par}
+\vfill
+{\large Thales de Souza Crivillari\\ RA: 236312\par}
+\vspace{0.6cm}
+{\large Projeto P2\par}
+\vspace{0.3cm}
+{\large Novembro de 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ===========================================================================
+\section{Introdução}
+% ===========================================================================
+
+O pacto fáustico já foi contado muitas vezes, da peça de Marlowe ao romance de Thomas Mann. Nas duas versões, alguém entrega a alma em troca de um ganho imediato, e a conta só chega no fim. Mas nem todo pacto deixa claro quem é o diabo. Alguns são tão convenientes que nem percebemos que estamos assinando, e as consequências costumam ser as mesmas. Que acordos aceitamos sem pensar antes? Quando deixamos uma inteligência artificial escrever por nós, o que estamos deixando para trás?
+
+Boa parte do material de apoio deste projeto discute essa pergunta, a partir de uma preocupação comum: quando uma ferramenta faz parte do trabalho intelectual por nós, deixamos de exercitar a habilidade que ela substitui. Uma versão muito citada dessa ideia é a ``dívida cognitiva'' de \citet{Kosmyna2025}: como no pacto, o ganho vem agora e o custo, depois. Os autores acompanharam 54 pessoas escrevendo redações em três condições: com um assistente de IA, com um buscador ou sem ferramenta nenhuma. Quem escreveu com o assistente teve a menor conectividade cerebral medida por eletroencefalograma, foi quem menos se sentiu dono do próprio texto e teve dificuldade de citar trechos da redação que acabara de escrever. No sentido contrário, quem escreveu sem ferramenta mostrou as redes cerebrais mais fortes e distribuídas.
+
+Um experimento de campo com quase mil alunos de matemática do ensino médio aponta na mesma direção \citep{Bastani2025}. Os alunos que treinaram com uma interface parecida com a do ChatGPT foram melhor durante a prática, mas, quando o acesso foi retirado, tiraram notas 17\% menores do que os que nunca tiveram acesso. Já a versão do tutor com salvaguardas, que não entregava a resposta pronta, praticamente eliminou essa perda.
+
+Esses estudos têm uma limitação comum: são experimentos com poucas pessoas e por pouco tempo. Este trabalho procura algum sinal dessa mudança em dados de uma população inteira, e o ENEM permite fazer isso. A edição de 2022 foi aplicada nos dias 13 e 20 de novembro de 2022, e o ChatGPT foi aberto ao público dez dias depois, em 30 de novembro. O ENEM 2022 é, portanto, a última edição feita por uma geração que se preparou sem IA generativa de uso geral. A redação do ENEM também é escrita à mão, na sala de prova e sem acesso a nada, então mede o que a tese da dívida cognitiva diz que se perde: o que o aluno consegue fazer sozinho.
+
+A ferramenta escolhida é a análise de componentes principais (ACP), aplicada às nove notas do exame: as quatro provas objetivas e as cinco competências em que a redação é corrigida. A análise olha para a \emph{estrutura} das notas, e deixa de lado a média, que muda de um ano para outro por motivos como o tema da redação, a dificuldade das provas e o rigor da correção. A pergunta é quais habilidades andam juntas, quais se separam e se esse padrão mudou depois do ChatGPT. A ACP é lida aqui de um jeito geométrico, pelos ângulos: o ângulo entre cada nota e cada componente, entre as notas, e entre os componentes de anos diferentes. Um ângulo é fácil de interpretar (perto de 0° é a mesma direção, perto de 90° não tem relação) e tem uma conta direta por trás.
+
+O texto segue a ordem método primeiro, aplicação depois. A Seção~\ref{sec:dados} descreve os dados, a Seção~\ref{sec:resultados} traz os resultados, a Seção~\ref{sec:discussao} discute o que eles dizem e o que não dizem, e a Seção~\ref{sec:conclusao} conclui.
+
+% ===========================================================================
+\section{Método: componentes principais vistos como ângulos}
+\label{sec:metodo}
+% ===========================================================================
+
+\subsection{Componentes principais}
+
+Sejam $X_1,\dots,X_p$ as $p$ variáveis observadas (aqui, $p=9$ notas) e $Z_k=(X_k-\mu_k)/\sqrt{\sigma_{kk}}$ as versões padronizadas, com média 0 e variância 1. O vetor $\Z=(Z_1,\dots,Z_p)^\top$ tem matriz de covariância igual à matriz de correlação $\R$ das variáveis originais. Os componentes principais de $\Z$ são as combinações lineares
+\begin{equation}
+Y_i = \e_i^\top \Z = e_{i1}Z_1 + \dots + e_{ip}Z_p, \qquad i=1,\dots,p,
+\label{eq:cp}
+\end{equation}
+em que $(\lambda_i,\e_i)$ são os pares de autovalor e autovetor de $\R$, com $\lambda_1\ge\dots\ge\lambda_p\ge0$ e $\e_i^\top\e_i=1$. O primeiro componente é a combinação de maior variância possível, o segundo é a de maior variância entre as que não têm correlação com o primeiro, e assim por diante. Valem
+\begin{equation}
+\operatorname{Var}(Y_i)=\lambda_i,\qquad \operatorname{Cov}(Y_i,Y_k)=0\ (i\ne k),\qquad \sum_{i=1}^p\lambda_i=\operatorname{tr}(\R)=p,
+\label{eq:var}
+\end{equation}
+de modo que $\lambda_i/p$ é a proporção da variação total explicada pelo $i$-ésimo componente. Na amostra, $\R$ é trocada pela matriz de correlação amostral e os mesmos resultados valem para os autovalores e autovetores estimados.
+
+Usar a matriz de correlação, e não a de covariâncias, é necessário aqui por dois motivos. Primeiro, as provas objetivas estão na escala da teoria de resposta ao item, em torno de 500 pontos, enquanto cada competência da redação vai de 0 a 200; sem padronizar, as provas objetivas dominariam os componentes só pela escala. Segundo, a correlação não muda se uma nota inteira for deslocada ou esticada de um ano para outro. Se a correção da competência 1 ficar mais rigorosa em 2024 e todas as notas caírem 10 pontos, a média muda, mas a correlação com as outras notas não. Isso protege a comparação entre anos de boa parte das mudanças de calibração da prova.
+
+\subsection{Os componentes como uma rotação dos eixos}
+
+Como os autovetores têm norma 1 e são perpendiculares entre si, a matriz $\E=[\e_1,\dots,\e_p]$ é ortogonal ($\E^\top\E=\bm I$), e a transformação $\bm Y=\E^\top\Z$ é uma rotação (ou reflexão) dos eixos originais. Os componentes são um novo sistema de eixos perpendiculares, girado até alinhar o primeiro eixo com a direção de maior espalhamento dos dados.
+
+Com duas variáveis dá para ver isso por inteiro. Se a correlação entre $Z_1$ e $Z_2$ é $\rho>0$, os autovalores de $\R$ são $1+\rho$ e $1-\rho$, com autovetores
+\[
+\e_1=\tfrac{1}{\sqrt2}(1,\,1)^\top=(\cos45^\circ,\ \sin45^\circ)^\top,\qquad
+\e_2=\tfrac{1}{\sqrt2}(-1,\,1)^\top=(-\sin45^\circ,\ \cos45^\circ)^\top .
+\]
+Os componentes são os eixos originais girados de 45°: o primeiro é a soma das duas notas (``quem vai bem nas duas'') e o segundo é a diferença (``quem vai melhor numa do que na outra''). Com nove notas a rotação acontece num espaço de nove dimensões, mas a leitura é a mesma.
+
+\subsection{O ângulo entre uma nota e um componente}
+\label{sec:angulo-cp}
+
+Cada variável observada em $n$ unidades é um vetor de $\mathbb R^n$. Depois de centrada, o cosseno do ângulo entre dois desses vetores é o coeficiente de correlação entre as duas variáveis. Assim, correlação e ângulo são a mesma informação:
+\[
+r=1 \Leftrightarrow 0^\circ,\qquad r=0 \Leftrightarrow 90^\circ,\qquad r=-1 \Leftrightarrow 180^\circ .
+\]
+A correlação entre o componente $Y_i$ e a variável padronizada $Z_k$ tem uma fórmula simples:
+\begin{equation}
+\cos\theta_{ik} \;=\; \rho_{Y_i,Z_k} \;=\; e_{ik}\sqrt{\lambda_i}.
+\label{eq:angulo}
+\end{equation}
+A conta é curta: $\operatorname{Cov}(Y_i,Z_k)=\e_i^\top\R\,\bm u_k=\lambda_i\,\e_i^\top\bm u_k=\lambda_i e_{ik}$, em que $\bm u_k$ é o vetor com 1 na posição $k$ e zeros no resto; dividindo por $\sqrt{\operatorname{Var}(Y_i)\operatorname{Var}(Z_k)}=\sqrt{\lambda_i}$ chega-se a~\eqref{eq:angulo}. O ângulo $\theta_{ik}=\arccos(e_{ik}\sqrt{\lambda_i})$ é o que este trabalho usa para interpretar os componentes: uma nota com ângulo pequeno com o CP1 ``é'' o CP1; uma nota com ângulo perto de 90° não tem nada a ver com ele.
+
+Como os componentes são perpendiculares entre si, os cossenos ao quadrado de cada variável somam 1:
+\begin{equation}
+\sum_{i=1}^p \cos^2\theta_{ik} \;=\; \sum_{i=1}^p \lambda_i e_{ik}^2 \;=\; (\E\bm\Lambda\E^\top)_{kk} \;=\; \R_{kk} \;=\; 1 .
+\label{eq:soma1}
+\end{equation}
+Isso é o teorema de Pitágoras em $p$ dimensões, e dá uma leitura direta: $\cos^2\theta_{ik}$ é a fração da variância da nota $k$ que está no componente $i$. A soma dos dois primeiros, $\cos^2\theta_{1k}+\cos^2\theta_{2k}$, diz o quanto a nota $k$ está bem representada no plano formado pelo CP1 e pelo CP2.
+
+\subsection{O círculo de correlações e o biplot}
+
+Colocando cada nota no ponto $(\cos\theta_{1k},\cos\theta_{2k})$ obtém-se o círculo de correlações. Por~\eqref{eq:soma1}, todo ponto fica dentro do círculo de raio 1, e fica \emph{sobre} o círculo quando a nota está inteira no plano CP1--CP2. Para notas bem representadas, o ângulo entre duas setas aproxima o ângulo entre as próprias notas, porque $r_{kl}=\sum_i\cos\theta_{ik}\cos\theta_{il}$ e os termos dos demais componentes são pequenos. Assim, setas juntas indicam notas que andam juntas, setas perpendiculares indicam notas sem relação, e setas opostas indicam notas que se compensam.
+
+O biplot junta no mesmo gráfico as unidades (aqui, os municípios), pelos seus valores nos dois primeiros componentes, e as variáveis, por setas com coordenadas $(e_{1k},e_{2k})$ multiplicadas por uma constante. A justificativa é o teorema de Eckart--Young: a matriz de dados padronizados reconstruída só com os dois primeiros componentes é a melhor aproximação de posto 2 possível.
+
+Variáveis que não entram no cálculo dos componentes, chamadas aqui de suplementares, também podem ser postas no círculo: basta calcular a correlação delas com os valores de cada componente. Neste trabalho isso é feito com a proporção de alunos de escola privada e com o tamanho do município (logaritmo do número de alunos), para ver se a estrutura das notas acompanha essas características.
+
+\subsection{O ângulo entre anos}
+\label{sec:angulo-anos}
+
+Para comparar a estrutura de dois anos $a$ e $b$, compara-se a direção dos seus componentes. Como o sinal de um autovetor é arbitrário ($\e_i$ e $-\e_i$ definem o mesmo eixo), o ângulo entre os $i$-ésimos componentes dos dois anos é
+\begin{equation}
+\phi_i(a,b) \;=\; \arccos\bigl|\,\e_i^{(a)\top}\e_i^{(b)}\,\bigr| \in [0^\circ,90^\circ].
+\label{eq:phi}
+\end{equation}
+Ângulo próximo de 0 indica que o componente aponta para a mesma combinação de notas nos dois anos; um ângulo grande indica que a estrutura girou.
+
+Quando o CP2 e o CP3 têm autovalores parecidos, eles podem trocar de ordem de um ano para outro, e a comparação um a um fica instável. Por isso também se compara o \emph{plano} formado pelo CP1 e pelo CP2 de cada ano, pelos ângulos principais entre os dois planos. Se $\E_a$ e $\E_b$ são as matrizes $p\times2$ com os dois primeiros autovetores de cada ano, os cossenos dos dois ângulos principais são os valores singulares de $\E_a^\top\E_b$. O primeiro ângulo mede a direção em que os planos mais se parecem, e o segundo, a direção em que mais diferem.
+
+\subsection{O mapa de municípios girou?}
+
+Os ângulos~\eqref{eq:phi} comparam as variáveis. Para comparar as unidades, compara-se o mapa dos municípios de cada ano. Os valores dos municípios no plano CP1--CP2 em dois anos formam duas configurações de pontos, $\bm X^*$ e $\bm Y^*$, ambas centradas e escaladas para soma de quadrados 1. Gira-se uma delas com a rotação $\bm Q$ que melhor a encaixa na outra, e o que sobra de diferença é medido por
+\begin{equation}
+D^2 = \operatorname{tr}(\bm X^{*\top}\bm X^*)+\operatorname{tr}(\bm Y^{*\top}\bm Y^*)-2\operatorname{tr}(\bm\Lambda),
+\label{eq:encaixe}
+\end{equation}
+em que $\bm\Lambda$ traz os valores singulares de $\bm Y^{*\top}\bm X^*$. Com a escala adotada, $D^2$ vai de 0 (mapas idênticos depois do giro) a 2. O ângulo da rotação $\bm Q$ diz o quanto o mapa girou.
+
+\subsection{Incerteza}
+\label{sec:incerteza}
+
+Sob normalidade multivariada e para $n$ grande, cada autovalor tem um intervalo de confiança aproximado de $100(1-\alpha)\%$ dado por
+\begin{equation}
+\frac{\hat\lambda_i}{1+z_{\alpha/2}\sqrt{2/n}}\;\le\;\lambda_i\;\le\;\frac{\hat\lambda_i}{1-z_{\alpha/2}\sqrt{2/n}} .
+\label{eq:icl}
+\end{equation}
+O resultado vale para a matriz de covariâncias e é usado aqui como aproximação para a de correlação. A hipótese de normalidade é mais aceitável para as médias de pelo menos 30 alunos usadas neste trabalho do que seria para notas individuais.
+
+Para os ângulos, que são funções mais complicadas dos dados, os intervalos vêm do bootstrap. Sorteiam-se municípios com reposição e recalcula-se tudo. O sorteio é \emph{pareado}: o mesmo conjunto de municípios é usado em todos os anos, o que respeita o fato de que o mesmo município aparece em todas as edições. Com $B=1000$ reamostragens, os intervalos de 95\% são os percentis 2,5\% e 97,5\%.
+
+O ângulo~\eqref{eq:phi} nunca é negativo, então, mesmo que a estrutura verdadeira seja idêntica nos dois anos, o ângulo estimado será positivo só por causa do acaso. Para separar mudança real de ruído, calcula-se também o ângulo entre o autovetor de 2022 reamostrado e o autovetor de 2022 original. O quantil de 95\% desse ângulo é o ``nível de ruído'': um ângulo entre dois anos bem acima dele indica que a estrutura mudou mais do que o acaso explicaria.
+
+% ===========================================================================
+\section{Dados}
+\label{sec:dados}
+% ===========================================================================
+
+Os dados são os microdados do ENEM publicados pelo \citet{INEP}, das edições de 2019, 2022, 2023, 2024 e 2025. A de 2022 é a referência, por ser a última antes do ChatGPT. A de 2019 é a comparação de antes da pandemia e da IA. Ela mostra o quanto a estrutura das notas muda de uma edição para outra sem IA nenhuma, e permite ver se 2022, feita por alunos que passaram boa parte do ensino médio em aulas remotas, é um ano típico. A de 2023 é um ano de transição: o ChatGPT já existia, mas quem fez a prova teve menos de um ano de contato com ele, e o uso ainda estava começando. Segundo a pesquisa TIC Educação 2024, coletada entre agosto de 2024 e março de 2025, 70\% dos alunos do ensino médio que usam a internet já recorriam à IA generativa nas pesquisas escolares \citep{TICEducacao2024}. As edições de 2024 e 2025 são, portanto, as primeiras de alunos que passaram boa parte do ensino médio com a IA já popular. Se a mudança na estrutura das notas vier da IA, espera-se um efeito que cresce com o tempo: pequeno em 2023 e maior em 2024 e 2025, e sem paralelo na diferença entre 2019 e 2022.
+
+As nove variáveis são as notas das quatro provas objetivas (Ciências da Natureza, CN; Ciências Humanas, CH; Linguagens, LC; e Matemática, MT) e as notas das cinco competências da redação, cada uma de 0 a 200: domínio da norma culta (C1), compreensão do tema e repertório (C2), seleção e organização dos argumentos (C3), coesão (C4) e proposta de intervenção (C5). Os temas da redação foram a democratização do acesso ao cinema (2019), a valorização de comunidades e povos tradicionais (2022), a invisibilidade do trabalho de cuidado feito pela mulher (2023), a valorização da herança africana (2024) e o envelhecimento na sociedade brasileira (2025) \citep{TemasRedacao}.
+
+Foram mantidos apenas os participantes presentes nas quatro provas, com redação sem problemas (sem nota zero por fuga ao tema, cópia, texto em branco ou outro motivo) e com o município da escola informado, o que na prática restringe a amostra aos alunos que estavam concluindo o ensino médio. Os microdados de 2019, 2022 e 2023 não trazem o código da escola, que o INEP retirou por causa da Lei Geral de Proteção de Dados, e por isso a unidade de análise é o município da escola, informado em todos os anos. Para cada município e cada ano calculou-se a média das nove notas, no total e separadamente para os alunos de escola pública e de escola privada. Entram na análise apenas os municípios com pelo menos 30 alunos em \emph{todos} os anos, de modo que a comparação é feita sempre com o mesmo conjunto de 2.000 municípios. As médias por município, calculadas a partir dos microdados, estão num repositório público no GitHub (\url{https://github.com/ThalesCrivillari/ME731-P2-ENEM}). O programa \texttt{analise.R}, entregue junto com o texto, lê esses arquivos direto do link, calcula todos os números das tabelas e gera as figuras.
+
+Trabalhar com médias por município tem três consequências, que voltam na discussão. A primeira é que a ACP descreve a estrutura das habilidades entre municípios, e não entre alunos: dois municípios podem ter médias de redação e de matemática muito correlacionadas sem que isso valha para os alunos de dentro deles. A segunda é que as médias são bem mais estáveis e próximas da normal do que as notas individuais, o que ajuda as aproximações da Seção~\ref{sec:incerteza}. A terceira é que municípios pequenos ficam com médias mais ruidosas, o que motiva o mínimo de 30 alunos.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Tamanho da amostra por ano: municípios incluídos, total de alunos, média de alunos por município e porcentagem de alunos de escola privada.}\label{tab:amostra}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrr}
+\toprule
+Ano & Municípios & Alunos & Média por município & \% em escola privada
+\\ \midrule
+2019 & 2000 &   825.834 & 412,9 & 18,7 \\
+2022 & 2000 &   614.479 & 307,2 & 33,5 \\
+2023 & 2000 &   644.483 & 322,2 & 32,9 \\
+2024 & 2000 & 1.008.340 & 504,2 & 23,9 \\
+2025 & 2000 & 1.072.952 & 536,5 & 23,0 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+A Tabela~\ref{tab:amostra} mostra que quem entra na análise muda bastante de um ano para outro. Em 2019 a escola privada era 19\% dos alunos; em 2022 e 2023, 33\%; em 2024 e 2025, 23\% a 24\%. A queda de 2024 vem da entrada de muito mais alunos da rede pública com o programa Pé-de-Meia: os alunos da 3ª série atendidos pelo programa passaram a receber R\$~200 extras se fizessem os dois dias do ENEM. Segundo o Ministério da Educação, 94\% dos concluintes da rede pública se inscreveram em 2024 \citep{PeDeMeia2024}, e o número de alunos na análise saltou de 644 mil para pouco mais de 1 milhão. Quem fez a prova mudou justamente no período em que a IA se popularizou, e uma mudança na estrutura das notas pode vir só disso. Para separar os dois efeitos, toda a análise também é refeita só com os alunos de escola pública e só com os de escola privada (Seção~\ref{sec:rede}). A rede privada não foi afetada pelo programa e reúne os alunos de renda mais alta, o grupo que mais usa IA \citep{TICDomicilios2025}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Média e desvio-padrão (entre parênteses) das médias municipais de cada nota.}\label{tab:descritiva}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrr}
+\toprule
+Variável & 2019 & 2022 & 2023 & 2024 & 2025
+\\ \midrule
+Ciências da Natureza & 463,5 (24,6) & 486,4 (21,7) & 484,8 (28,3) & 478,5 (24,4) & 486,3 (22,5) \\
+Ciências Humanas & 495,0 (27,3) & 515,5 (28,3) & 512,7 (31,2) & 494,9 (30,3) & 499,1 (26,8) \\
+Linguagens & 509,0 (24,0) & 504,6 (30,3) & 508,8 (28,2) & 512,1 (25,1) & 520,8 (26,2) \\
+Matemática & 510,4 (35,6) & 529,2 (40,3) & 524,6 (49,1) & 510,0 (36,0) & 504,4 (43,9) \\
+C1 norma culta & 122,6 (7,0) & 123,1 (7,9) & 125,6 (7,7) & 124,0 (7,1) & 118,2 (7,2) \\
+C2 tema e repertório & 125,1 (8,9) & 146,4 (12,7) & 145,5 (12,4) & 151,5 (8,9) & 134,8 (7,9) \\
+C3 argumentação & 116,3 (8,9) & 118,7 (9,0) & 122,9 (10,8) & 122,2 (9,0) & 117,7 (7,6) \\
+C4 coesão & 125,6 (8,1) & 135,1 (9,5) & 136,0 (10,8) & 135,2 (9,8) & 126,1 (9,7) \\
+C5 proposta de intervenção & 93,7 (16,3) & 117,3 (17,4) & 114,5 (18,1) & 118,9 (16,2) & 113,2 (16,5) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+As médias da Tabela~\ref{tab:descritiva} mudam muito de um ano para outro, e sem padrão. A competência 5 (proposta de intervenção) tinha média 93,7 em 2019 e 117,3 em 2022; a competência 2 (tema e repertório) caiu de 151,5 em 2024 para 134,8 em 2025. Saltos desse tamanho entre edições dizem mais sobre o tema e o rigor da correção de cada edição do que sobre os alunos, e por isso o argumento se apoia na estrutura de correlação, que não muda com deslocamentos desse tipo, e não nas médias.
+
+% ===========================================================================
+\section{Resultados}
+\label{sec:resultados}
+% ===========================================================================
+
+\subsection{As correlações entre as notas}
+
+A Figura~\ref{fig:cor} mostra as matrizes de correlação de cada ano, e a Tabela~\ref{tab:angvar} resume essas correlações em ângulos médios: entre as provas objetivas, entre as competências da redação, entre os dois blocos e entre a C5 e as demais competências.
+
+\figura{correlacoes.png}{Matriz de correlação das nove notas (médias municipais) em cada ano.}{fig:cor}{1}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Ângulos médios (em graus) entre grupos de notas, calculados como $\arccos(r)$ para cada par de notas, com a média tirada depois.}\label{tab:angvar}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrr}
+\toprule
+Ano & Objetivas entre si & Redação entre si & Objetivas $\times$ redação & C5 $\times$ C1--C4
+\\ \midrule
+2019 & 19,7 & 27,6 & 44,7 & 29,0 \\
+2022 & 21,7 & 24,8 & 43,8 & 25,2 \\
+2023 & 19,0 & 21,8 & 46,2 & 22,8 \\
+2024 & 19,7 & 21,4 & 47,3 & 22,9 \\
+2025 & 18,5 & 22,6 & 45,4 & 25,4 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Todas as correlações são positivas, de 0,52 a 0,98, o que era esperado: municípios com escolas melhores vão melhor em tudo. Dentro de cada bloco as notas são próximas, com ângulos médios de 18° a 28°. Entre os blocos o ângulo é bem maior, de 44° a 47°. O ângulo entre provas objetivas e redação era de 44,7° em 2019 e 43,8° em 2022, subiu para 46,2° em 2023 e 47,3° em 2024, e caiu para 45,4° em 2025. Ao mesmo tempo, as notas da redação ficaram \emph{mais} parecidas entre si: o ângulo médio dentro do bloco caiu de 27,6° em 2019 para 21° a 23° de 2023 em diante. A redação passou a se comportar mais como um bloco só, um pouco mais separado das provas objetivas.
+
+Com dados de alunos do ENEM 2017, \citet{Araujo2020} encontrou a competência 5 como a mais afastada das outras. Nas médias municipais isso quase não aparece: em todos os anos, o ângulo médio da C5 com C1--C4 fica só de 0,4° a 2,8° acima do ângulo médio dentro do bloco. A diferença em relação ao estudo com alunos provavelmente vem da agregação: o que separa a C5 no nível do aluno se dilui na média do município.
+
+\subsection{Quantos componentes}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Autovalores estimados dos quatro primeiros componentes, intervalo de confiança de 95\% pela Eq.~\eqref{eq:icl} e porcentagem da variação explicada.}\label{tab:autoval}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrr}
+\toprule
+Ano & CP & $\hat\lambda$ & IC 95\% & \% var. & \% acum.
+\\ \midrule
+2019 & 1 & 7,350 & [6,921; 7,835] & 81,663 & 81,663 \\
+2019 & 2 & 1,126 & [1,060; 1,201] & 12,512 & 94,175 \\
+2019 & 3 & 0,160 & [0,151; 0,171] & 1,782 & 95,958 \\
+2019 & 4 & 0,105 & [0,099; 0,112] & 1,168 & 97,125 \\
+2022 & 1 & 7,442 & [7,008; 7,934] & 82,693 & 82,693 \\
+2022 & 2 & 1,045 & [0,984; 1,114] & 11,612 & 94,305 \\
+2022 & 3 & 0,117 & [0,111; 0,125] & 1,304 & 95,609 \\
+2022 & 4 & 0,111 & [0,104; 0,118] & 1,228 & 96,837 \\
+2023 & 1 & 7,386 & [6,955; 7,874] & 82,070 & 82,070 \\
+2023 & 2 & 1,212 & [1,142; 1,292] & 13,470 & 95,540 \\
+2023 & 3 & 0,109 & [0,103; 0,117] & 1,216 & 96,756 \\
+2023 & 4 & 0,081 & [0,076; 0,087] & 0,902 & 97,658 \\
+2024 & 1 & 7,323 & [6,896; 7,807] & 81,368 & 81,368 \\
+2024 & 2 & 1,292 & [1,217; 1,377] & 14,356 & 95,723 \\
+2024 & 3 & 0,100 & [0,094; 0,106] & 1,107 & 96,830 \\
+2024 & 4 & 0,094 & [0,089; 0,100] & 1,047 & 97,877 \\
+2025 & 1 & 7,421 & [6,988; 7,911] & 82,457 & 82,457 \\
+2025 & 2 & 1,180 & [1,111; 1,258] & 13,110 & 95,567 \\
+2025 & 3 & 0,123 & [0,116; 0,132] & 1,372 & 96,939 \\
+2025 & 4 & 0,085 & [0,080; 0,090] & 0,941 & 97,880 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\figura{scree.png}{Porcentagem da variação total explicada por componente, em cada ano.}{fig:scree}{0.6}
+
+O primeiro componente explica entre 81\% e 83\% da variação em todos os anos, e o segundo, entre 12\% e 14\%. Juntos passam de 94\%, e do terceiro em diante nenhum componente chega a 2\% (Figura~\ref{fig:scree}). Por isso a análise fica com dois componentes. Na Tabela~\ref{tab:autoval}, o que mais muda de um ano para outro é o segundo autovalor: 1,13 em 2019, 1,05 em 2022, 1,21 em 2023, 1,29 em 2024 e 1,18 em 2025. O intervalo de 2022 (0,98 a 1,11) não toca o de 2023 (1,14 a 1,29), mas o de 2019 (1,06 a 1,20) toca os dois: 2022 é o ano em que o CP2 foi menor, e parte do ``salto'' de 2022 para 2023 é só a volta de um ano baixo. Só 2024 fica claramente acima de 2019.
+
+\subsection{O que cada componente significa}
+
+As Tabelas~\ref{tab:icang1} e~\ref{tab:icang2} trazem o ângulo~\eqref{eq:angulo} entre cada nota e os dois primeiros componentes, com o intervalo de 95\% do bootstrap, e a Figura~\ref{fig:icang} mostra os mesmos números em gráfico. Para todas as notas e anos, a soma~\eqref{eq:soma1} dos cossenos ao quadrado em todos os componentes foi igual a 1, como deveria.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Ângulo (graus) entre cada nota e o CP1, com intervalo de 95\% do bootstrap pareado.}\label{tab:icang1}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrr}
+\toprule
+Variável & 2019 & 2022 & 2023 & 2024 & 2025
+\\ \midrule
+Ciências da Natureza & 23,9 [22,9; 25,1] & 25,2 [24,1; 26,2] & 25,7 [24,6; 26,9] & 29,3 [28,0; 30,6] & 24,6 [23,5; 25,7] \\
+Ciências Humanas & 24,9 [23,9; 25,9] & 25,1 [24,0; 26,2] & 27,5 [26,3; 28,6] & 26,9 [25,8; 28,1] & 27,0 [25,9; 28,0] \\
+Linguagens & 27,8 [26,7; 28,9] & 28,6 [27,4; 29,7] & 30,2 [29,0; 31,4] & 30,8 [29,6; 32,0] & 28,9 [27,7; 30,0] \\
+Matemática & 24,3 [23,3; 25,2] & 24,2 [23,3; 25,2] & 24,2 [23,2; 25,2] & 24,0 [23,0; 25,1] & 24,0 [23,0; 24,9] \\
+C1 norma culta & 16,9 [16,2; 17,6] & 17,0 [16,2; 17,7] & 17,6 [16,8; 18,3] & 15,6 [14,9; 16,3] & 16,9 [16,1; 17,6] \\
+C2 tema e repertório & 27,3 [26,1; 28,4] & 23,8 [22,8; 24,8] & 23,6 [22,7; 24,6] & 23,9 [23,0; 24,8] & 18,9 [18,2; 19,8] \\
+C3 argumentação & 21,6 [20,8; 22,5] & 21,1 [20,2; 21,9] & 20,3 [19,5; 21,2] & 19,7 [18,8; 20,4] & 22,6 [21,7; 23,4] \\
+C4 coesão & 29,7 [28,5; 30,9] & 27,7 [26,6; 28,8] & 28,5 [27,4; 29,5] & 29,1 [28,1; 30,2] & 27,9 [26,7; 28,9] \\
+C5 proposta de intervenção & 29,7 [28,4; 30,9] & 27,0 [25,8; 28,2] & 26,0 [24,9; 27,0] & 27,8 [26,7; 28,9] & 29,7 [28,7; 30,8] \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Ângulo (graus) entre cada nota e o CP2, com intervalo de 95\% do bootstrap pareado.}\label{tab:icang2}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrr}
+\toprule
+Variável & 2019 & 2022 & 2023 & 2024 & 2025
+\\ \midrule
+Ciências da Natureza & 70,0 [68,8; 71,0] & 71,0 [69,8; 72,1] & 68,0 [66,8; 69,2] & 63,7 [62,5; 65,0] & 69,6 [68,4; 70,7] \\
+Ciências Humanas & 67,4 [66,4; 68,5] & 67,7 [66,5; 68,8] & 64,8 [63,6; 66,0] & 64,7 [63,5; 65,9] & 65,0 [64,0; 66,0] \\
+Linguagens & 65,0 [63,8; 66,1] & 64,4 [63,3; 65,7] & 62,1 [60,9; 63,3] & 61,5 [60,3; 62,8] & 63,2 [62,1; 64,4] \\
+Matemática & 71,1 [70,1; 72,1] & 70,9 [69,8; 71,8] & 69,5 [68,4; 70,5] & 71,6 [70,4; 72,7] & 69,4 [68,4; 70,4] \\
+C1 norma culta & 89,4 [88,6; 90,4] & 93,3 [92,4; 94,1] & 98,4 [97,5; 99,3] & 97,3 [96,5; 98,2] & 98,7 [97,8; 99,5] \\
+C2 tema e repertório & 112,0 [110,8; 113,1] & 108,1 [107,1; 109,2] & 109,5 [108,5; 110,5] & 109,8 [108,9; 110,8] & 101,9 [101,0; 102,7] \\
+C3 argumentação & 108,9 [108,0; 109,8] & 107,1 [106,2; 108,0] & 107,7 [106,8; 108,5] & 107,3 [106,4; 108,1] & 110,4 [109,5; 111,2] \\
+C4 coesão & 115,3 [114,0; 116,4] & 114,7 [113,6; 115,8] & 116,3 [115,2; 117,2] & 117,5 [116,4; 118,6] & 116,3 [115,2; 117,4] \\
+C5 proposta de intervenção & 112,7 [111,3; 114,1] & 111,9 [110,8; 113,1] & 111,0 [109,9; 112,0] & 113,1 [112,1; 114,1] & 114,3 [113,1; 115,5] \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\figura{ic_angulos.png}{Ângulos entre cada nota e os dois primeiros componentes, com intervalos de 95\% do bootstrap. A linha tracejada marca 90° (nenhuma relação).}{fig:icang}{0.9}
+
+O CP1 é o desempenho geral do município. Todas as nove notas fazem com ele um ângulo entre 16° e 31° e apontam quase na mesma direção. Um município com valor alto no CP1 vai bem em tudo.
+
+O CP2 opõe as provas objetivas à redação. As quatro provas objetivas fazem com o CP2 ângulos de 62° a 72° (cosseno positivo) e as competências da redação, de 89° a 118° (cosseno nulo ou negativo). Um município com valor alto no CP2 vai relativamente melhor nas provas objetivas do que na redação, e um com valor baixo, o contrário, sempre descontado o desempenho geral. A competência mais ligada a esse contraste é a C4 (coesão), com 115° a 118°.
+
+Os ângulos com o CP1 mudam pouco entre os anos; a maior mudança em relação a 2022 é a da C2 em 2025 (18,9°, contra 23,8°). Com o CP2, a mudança que se mantém é a da C1 (norma culta): 89,4° em 2019, 93,3° em 2022, 98,4° em 2023 e perto de 98° depois. Ela estava fora do contraste em 2019 e foi passando para o lado da redação. Essa mudança, porém, já tinha começado entre 2019 e 2022, antes da IA. As outras mudanças grandes aparecem num ano só: a da CN em 2024 (63,7°, contra 71,0° em 2022) e a da C2 em 2025 (101,9°, contra 108,1°).
+
+\subsection{O círculo de correlações}
+
+\figura{circulo_correlacoes.png}{Círculo de correlações em cada ano. As coordenadas de cada seta são os cossenos dos ângulos da nota com o CP1 e com o CP2. Setas tracejadas: variáveis suplementares (priv = \% de alunos de escola privada; log n = logaritmo do número de alunos).}{fig:circ}{1}
+
+\figura{circulo_comparacao.png}{Comparação direta: setas de 2022 em cinza e de 2025 em cor.}{fig:comp}{0.55}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Correlação e ângulo das variáveis suplementares com os dois primeiros componentes.}\label{tab:sup}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrr}
+\toprule
+Variável & Ano & $r$ com CP1 & ângulo CP1 & $r$ com CP2 & ângulo CP2
+\\ \midrule
+\% escola privada & 2019 & 0,55 & 56,92 & 0,19 & 78,86 \\
+log(nº de alunos) & 2019 & 0,40 & 66,22 & 0,03 & 88,23 \\
+\% escola privada & 2022 & 0,66 & 48,78 & 0,17 & 80,01 \\
+log(nº de alunos) & 2022 & 0,44 & 63,61 & 0,10 & 84,05 \\
+\% escola privada & 2023 & 0,66 & 48,95 & 0,21 & 77,59 \\
+log(nº de alunos) & 2023 & 0,41 & 65,54 & 0,09 & 84,99 \\
+\% escola privada & 2024 & 0,61 & 52,52 & 0,31 & 71,78 \\
+log(nº de alunos) & 2024 & 0,32 & 71,24 & 0,11 & 83,77 \\
+\% escola privada & 2025 & 0,61 & 52,57 & 0,26 & 74,74 \\
+log(nº de alunos) & 2025 & 0,33 & 70,76 & 0,07 & 86,19 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+No círculo de correlações (Figura~\ref{fig:circ}) todas as setas ficam muito perto da borda: as nove notas estão bem representadas no plano dos dois primeiros componentes. As setas formam dois feixes, as provas objetivas acima do eixo horizontal e a redação abaixo, e é o ângulo entre os feixes que o trabalho acompanha. Na Figura~\ref{fig:comp} dá para ver que, de 2022 para 2025, os dois feixes se abriram um pouco.
+
+A proporção de alunos de escola privada (Tabela~\ref{tab:sup}) está ligada principalmente ao CP1, com ângulo de 49° a 57°, como esperado. O ângulo dela com o CP2 caiu de 79° a 80° em 2019 e 2022 para 72° em 2024: depois do Pé-de-Meia, ter mais alunos de escola privada passou a se associar um pouco mais a ir melhor nas objetivas do que na redação. A mudança de composição, então, interfere no CP2 e precisa ser separada. O tamanho do município quase não tem relação com o CP2 (ângulos de 84° a 88°).
+
+\subsection{O ângulo entre anos}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Ângulo (graus) entre os autovetores de cada ano e os de 2022, Eq.~\eqref{eq:phi}, com intervalo de 95\% do bootstrap; ângulos principais entre os planos CP1--CP2; e, na última linha, o quantil de 95\% do ruído amostral.}\label{tab:anganos}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrr}
+\toprule
+Ano & CP1 & CP2 & CP3 & Plano CP1--CP2
+\\ \midrule
+2019 & 0,8 [0,6; 0,9] & 5,0 [4,0; 6,3] & 38,4 [17,9; 81,5] & 0,3 e 5,0 \\
+2023 & 0,5 [0,4; 0,7] & 5,3 [4,4; 6,4] & 23,9 [9,3; 73,9] & 0,4 e 5,3 \\
+2024 & 0,8 [0,7; 1,0] & 6,1 [5,2; 7,1] & 45,0 [21,5; 85,1] & 0,5 e 6,1 \\
+2025 & 0,9 [0,8; 1,0] & 8,5 [7,5; 9,6] & 27,3 [19,7; 72,4] & 0,7 e 8,5 \\
+ruído (q95) & 0,2 & 1,5 & 56,7 &  \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+A Tabela~\ref{tab:anganos} compara diretamente a direção dos componentes com a de 2022. O CP1 praticamente não gira: menos de 1° em todos os anos. O CP2 gira 5,3° em 2023, 6,1° em 2024 e 8,5° em 2025, todos bem acima do nível de ruído de 1,5°. Mas entre 2019 e 2022, dois anos sem IA, ele já girou 5,0°.
+
+O nível de ruído do bootstrap mede só o acaso de sortear municípios; ele não inclui o que muda de uma edição para outra (o tema, as provas, a turma). A comparação entre 2019 e 2022 mostra que essa variação normal é de uns 5°. Contra essa régua, os giros de 2023 e 2024 são normais, e só o de 2025 (8,5°) passa dela. O plano formado pelos dois primeiros componentes conta a mesma história: o primeiro ângulo principal fica abaixo de 1° e o segundo é praticamente o ângulo do CP2. O CP3 gira muito, mas o nível de ruído dele é de 57°, então esse giro não quer dizer nada. Isso já era esperado: o autovalor do CP3 é quase igual ao do CP4 (0,117 e 0,111 em 2022), e, quando dois autovalores são quase iguais, a direção dos autovetores fica mal determinada.
+
+\subsection{O mapa dos municípios}
+
+\figura{biplot.png}{Biplot de 2022: municípios nos dois primeiros componentes, coloridos por região, e setas das notas.}{fig:biplot}{0.75}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Comparação entre o mapa de municípios de cada ano e o de 2022: discordância $D^2$, Eq.~\eqref{eq:encaixe}, ângulo de giro e correlação dos valores dos componentes.}\label{tab:mapas}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrr}
+\toprule
+Ano & $D^2$ & Giro (graus) & Correlação dos escores CP1 & Correlação dos escores CP2
+\\ \midrule
+2019 & 0,329 & $-$0,984 & 0,853 & 0,714 \\
+2023 & 0,244 & 1,079 & 0,892 & 0,786 \\
+2024 & 0,332 & 1,437 & 0,847 & 0,755 \\
+2025 & 0,344 & 0,520 & 0,843 & 0,732 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+No biplot de 2022 (Figura~\ref{fig:biplot}) os municípios do Sul e do Sudeste ficam à direita (melhor desempenho geral) e um pouco acima (relativamente melhores nas objetivas). Os do Norte e do Nordeste ficam à esquerda e um pouco abaixo (relativamente melhores na redação). As regiões, então, se separam nos dois componentes: no desempenho geral e no contraste entre objetivas e redação.
+
+A comparação dos mapas (Tabela~\ref{tab:mapas}) mostra que o mapa como um todo quase não gira (no máximo 1,4°), mas os municípios mudam de posição relativa. A discordância $D^2$ com 2022 é de 0,24 em 2023, 0,33 em 2024 e 0,34 em 2025, e a de 2019 é de 0,33. A distância entre os anos depois do ChatGPT e 2022 é do mesmo tamanho da distância entre 2019 e 2022.
+
+\subsection{Separando escola pública e privada}
+\label{sec:rede}
+
+A Tabela~\ref{tab:rede} e a Figura~\ref{fig:rede} repetem as medidas principais separando as redes. Cada rede usa os municípios com pelo menos 30 alunos daquela rede em todos os anos: 1.866 na pública e 517 na privada.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Medidas principais por rede: porcentagem da variação no CP2 e ângulo médio entre objetivas e redação, com intervalos de 95\% do bootstrap ($B=500$), e ângulo entre o CP2 de cada ano e o de 2022. Na linha de 2022, o quantil de 95\% do ruído desse ângulo.}\label{tab:rede}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{llrrrrr}
+\toprule
+Rede & Ano & Munic. & Alunos & \% var. CP2 & Objetivas $\times$ redação (°) & Ângulo do CP2 com 2022 (°)
+\\ \midrule
+Todas & 2019 & 2000 &   825.834 & 12,5 [11,6; 13,4] & 44,7 [43,3; 46,2] & 5,0 \\
+Todas & 2022 & 2000 &   614.479 & 11,6 [10,8; 12,5] & 43,8 [42,3; 45,4] & ruído: 1,5 \\
+Todas & 2023 & 2000 &   644.483 & 13,5 [12,5; 14,5] & 46,2 [44,6; 47,9] & 5,3 \\
+Todas & 2024 & 2000 & 1.008.340 & 14,4 [13,4; 15,4] & 47,3 [45,6; 49,0] & 6,1 \\
+Todas & 2025 & 2000 & 1.072.952 & 13,1 [12,2; 14,0] & 45,4 [43,8; 46,9] & 8,5 \\
+Pública & 2019 & 1866 &   663.120 & 15,6 [14,5; 16,8] & 50,4 [48,6; 52,1] & 5,6 \\
+Pública & 2022 & 1866 &   405.224 & 16,6 [15,4; 17,8] & 53,3 [51,5; 55,1] & ruído: 1,5 \\
+Pública & 2023 & 1866 &   428.775 & 19,7 [18,4; 21,2] & 56,9 [55,0; 58,9] & 6,3 \\
+Pública & 2024 & 1866 &   757.691 & 19,3 [18,1; 20,8] & 55,7 [53,9; 57,8] & 8,3 \\
+Pública & 2025 & 1866 &   815.606 & 18,5 [17,3; 19,8] & 54,6 [52,7; 56,6] & 9,2 \\
+Privada & 2019 &  517 &   143.971 & 19,1 [16,8; 21,6] & 56,1 [52,5; 59,7] & 4,3 \\
+Privada & 2022 &  517 &   190.213 & 22,0 [19,3; 24,9] & 60,7 [56,8; 64,8] & ruído: 2,4 \\
+Privada & 2023 &  517 &   195.289 & 25,5 [22,5; 28,6] & 65,3 [61,2; 69,4] & 5,8 \\
+Privada & 2024 &  517 &   220.023 & 23,1 [20,0; 26,1] & 61,3 [57,0; 65,6] & 4,2 \\
+Privada & 2025 &  517 &   224.823 & 20,1 [17,5; 22,5] & 57,3 [53,5; 60,9] & 6,5 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\figura{robustez.png}{Porcentagem da variação no CP2 e ângulo entre objetivas e redação por rede, com intervalos de 95\%. A linha tracejada separa os anos sem IA dos anos com o ChatGPT disponível.}{fig:rede}{1}
+
+Nas duas redes o desenho é o mesmo até 2023. O peso do CP2 e o ângulo entre os blocos já subiam de 2019 para 2022, antes da IA, e chegam ao máximo em 2023: na pública, o CP2 vai de 15,6\% (2019) a 16,6\% (2022) e 19,7\% (2023); na privada, de 19,1\% a 22,0\% e 25,5\%. Como o Pé-de-Meia só começou em 2024, esse movimento não vem dele.
+
+Depois de 2023 as redes se separam. Na pública, o CP2 fica perto de 19\%, acima do nível de 2019, mas sem continuar subindo, e justamente nos anos em que a composição dessa rede mudou com o Pé-de-Meia. Na privada, ele cai para 20,1\% em 2025, praticamente o nível de 2019, e o ângulo entre objetivas e redação volta de 65° para 57°, também perto dos 56° de 2019. A direção do CP2 em relação a 2022 gira de 4° a 9° nas duas redes depois do ChatGPT, contra 4° a 6° em 2019. Na pública, esse giro cresce a cada ano (6,3°, 8,3° e 9,2°); na privada, não tem tendência (5,8°, 4,2° e 6,5°).
+
+% ===========================================================================
+\section{Discussão crítica}
+\label{sec:discussao}
+% ===========================================================================
+
+\subsection*{O que os resultados permitem dizer}
+
+A estrutura das notas do ENEM mudou depois de 2022: a redação se afastou um pouco das provas objetivas, e o segundo componente, que opõe os dois blocos, ganhou peso e girou. A comparação com 2019, porém, mostra que o CP2 já girava 5° entre duas edições sem IA, quase o mesmo que em 2023 e 2024, e que, no total, 2022 foi o ano em que o contraste entre os blocos esteve mais fraco. Parte do que parecia um salto depois do ChatGPT é só a volta de um ano atípico.
+
+O \emph{padrão} da mudança também não é o que a hipótese da dívida cognitiva prevê. Se o uso de IA para escrever estivesse corroendo a escrita, o efeito deveria crescer de 2023 para 2025, à medida que o uso se espalhou, e deveria ser mais forte na rede privada, que reúne os alunos de renda mais alta: a IA generativa é usada por 69\% dos usuários de internet da classe A e por 16\% das classes D e E \citep{TICDomicilios2025}. Não foi o que aconteceu. Dentro de cada rede, o peso do CP2 e o ângulo entre os blocos tiveram pico em 2023, e na rede privada os dois voltaram em 2025 a níveis próximos dos de 2019. A mudança que persiste, e cujo giro continua crescendo, é a da rede pública, mas ela começou antes da IA e coincide com a entrada de centenas de milhares de novos participantes pelo Pé-de-Meia.
+
+\subsection*{Outras explicações}
+
+A primeira é que 2022 pode ter sido um ano atípico. Os concluintes de 2022 fizeram boa parte do ensino médio com aulas remotas, na pandemia, e no total o contraste entre objetivas e redação de 2022 foi o menor da série, de modo que comparar tudo com 2022 exagera as diferenças. Dentro de cada rede, porém, o contraste de 2022 já era maior que o de 2019 (Seção~\ref{sec:rede}), o que sugere que o mínimo do total vem em parte da composição daquele ano, com 33\% de alunos de escola privada.
+
+O tema da redação também muda todo ano. O de 2023 (o trabalho de cuidado feito pela mulher) foi considerado inesperado pelos professores de cursinho \citep{TemasRedacao}, e um tema inesperado pode separar mais a redação das provas objetivas num ano específico, o que combinaria com o pico de 2023 dentro de cada rede. Em 2025, a nota cujo ângulo com o CP2 mais mudou em relação a 2022 foi a C2, a competência que avalia a compreensão do tema (de 108,1° para 101,9°, Tabela~\ref{tab:icang2}), e a média dela caiu 17 pontos de 2024 para 2025. A correção pode mudar junto: as médias de algumas competências variam mais de 20 pontos entre edições (Tabela~\ref{tab:descritiva}). A correlação protege contra deslocamentos e mudanças de escala de cada nota (Seção~\ref{sec:metodo}), mas não contra mudanças no \emph{critério} da banca.
+
+Quem faz a prova é outro fator. A proporção de escola privada na análise foi de 19\% em 2019 para 33\% em 2022 e 23\% em 2025. A análise por rede atenua esse efeito, mas dentro da rede pública os novos participantes de 2024 provavelmente são diferentes dos que já faziam a prova.
+
+Por fim, a redação é treinada para a prova. Muitas escolas e cursinhos ensinam um modelo fixo de redação. Se o próprio treino passou a usar IA, o efeito pode ir em qualquer direção, inclusive deixar os textos mais padronizados, o que combinaria com as competências da redação mais parecidas entre si depois de 2022.
+
+\subsection*{Limitações do método}
+
+A análise é feita com médias por município, e uma correlação entre médias não diz que a mesma relação vale para os alunos (é a falácia ecológica), como mostra o caso da competência 5. A ACP também só enxerga relações lineares, pela matriz de correlação: uma mudança que apareça só entre os alunos com notas muito altas ou muito baixas pode passar despercebida.
+
+Como as nove notas sobem juntas, o CP1 concentra mais de 80\% da variação, e a informação interessante fica no CP2, que é menor e mais ruidoso. Por isso a comparação depende dos intervalos do bootstrap e do nível de ruído, e esse ruído é otimista: ele mede só a incerteza de sortear municípios, e não a variação natural entre edições. Sem 2019, todas as mudanças depois de 2022 pareceriam significativas. Uma régua melhor exige mais anos sem IA.
+
+Os autovetores só são definidos até o sinal, e componentes com autovalores próximos podem trocar de ordem. O alinhamento de sinal e a comparação dos planos CP1--CP2 contornam isso, mas o CP3 não deve ser interpretado. O intervalo~\eqref{eq:icl} supõe normalidade e foi feito para a matriz de covariâncias, e o bootstrap trata os municípios como independentes, o que ignora a semelhança entre municípios vizinhos. Por último, os dados não dizem quais alunos usaram IA, então a comparação é entre períodos, e não entre alunos que usaram e não usaram.
+
+% ===========================================================================
+\section{Conclusão}
+\label{sec:conclusao}
+% ===========================================================================
+
+Este trabalho usou a análise de componentes principais para perguntar se a estrutura das notas do ENEM mudou depois do lançamento do ChatGPT. A leitura foi feita por ângulos. O ângulo entre uma nota e um componente vem direto do autovalor e do autovetor, Eq.~\eqref{eq:angulo}. Como os componentes são perpendiculares, a soma dos cossenos ao quadrado de cada nota é 1, Eq.~\eqref{eq:soma1}, o que permite dizer quanto de cada nota está em cada componente. E o ângulo entre os componentes de anos diferentes, Eq.~\eqref{eq:phi}, mostra se a estrutura girou.
+
+A resposta é que a estrutura mudou, mas não de um jeito que aponte para a IA. Depois de 2022 a redação se afastou um pouco das provas objetivas, só que o CP2 já girava quase o mesmo tanto entre 2019 e 2022, sem IA, e, no total, 2022 foi um ano atípico. Dentro de cada rede, o peso do CP2 e o ângulo entre os blocos tiveram pico em 2023 e não cresceram junto com o uso de IA; na rede privada, onde estão os alunos que mais usam IA, os dois já voltaram em 2025 a níveis próximos dos de 2019. O giro do CP2 que continua crescendo na rede pública coincide com a mudança de quem faz a prova pelo Pé-de-Meia. Os dados de população, portanto, não confirmam em larga escala a dívida cognitiva que \citet{Kosmyna2025} e \citet{Bastani2025} mostraram em experimentos. Também não a descartam: o efeito pode ser pequeno demais para aparecer em médias de município, ou estar misturado com a pandemia, os temas de cada ano e a mudança de quem faz a prova.
+
+Sem o ano de 2019, a conclusão teria sido a oposta: todos os giros depois de 2022 estavam muito acima do ruído do bootstrap, e pareceriam um efeito da IA. A comparação com um ano sem IA mostrou que esse ruído não inclui a variação natural entre edições.
+
+% ===========================================================================
+
+\begin{thebibliography}{99}
+
+\bibitem[Agência Gov(2024)]{PeDeMeia2024}
+AGÊNCIA GOV. Enem 2024: participante do Pé-de-Meia que faz o exame tem incentivo extra. 10 nov. 2024.
+
+\bibitem[Araújo(2020)]{Araujo2020}
+ARAÚJO, F. N. S. \emph{Estatística descritiva, análise multivariada e modelo linear para analisar as notas da redação do ENEM 2017}. Dissertação (Mestrado em Modelagem e Métodos Quantitativos) --- Universidade Federal do Ceará, Fortaleza, 2020.
+
+\bibitem[Bastani et al.(2025)]{Bastani2025}
+BASTANI, H.; BASTANI, O.; SUNGU, A.; GE, H.; KABAKCI, Ö.; MARIMAN, R. Generative AI without guardrails can harm learning: evidence from high school mathematics. \emph{Proceedings of the National Academy of Sciences}, v.~122, n.~26, e2422633122, 2025.
+
+\bibitem[Cetic.br(2025a)]{TICEducacao2024}
+CETIC.BR. \emph{Pesquisa sobre o uso das tecnologias de informação e comunicação nas escolas brasileiras: TIC Educação 2024}. São Paulo: Comitê Gestor da Internet no Brasil, 2025.
+
+\bibitem[Cetic.br(2025b)]{TICDomicilios2025}
+CETIC.BR. \emph{Pesquisa sobre o uso das tecnologias de informação e comunicação nos domicílios brasileiros: TIC Domicílios 2025}. São Paulo: Comitê Gestor da Internet no Brasil, 2025.
+
+\bibitem[INEP(2026)]{INEP}
+INEP. \emph{Microdados do Enem}. Instituto Nacional de Estudos e Pesquisas Educacionais Anísio Teixeira. Disponível em: \url{https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/enem}. Acesso em: nov. 2026.
+
+\bibitem[Jornal de Brasília(2025)]{TemasRedacao}
+JORNAL DE BRASÍLIA. Redação do Enem de 2025 tem envelhecimento na sociedade brasileira como tema. 9 nov. 2025.
+
+\bibitem[Johnson e Wichern(2007)]{JW}
+JOHNSON, R. A.; WICHERN, D. W. \emph{Applied Multivariate Statistical Analysis}. 6.~ed. Upper Saddle River: Pearson Prentice Hall, 2007.
+
+\bibitem[Kosmyna et al.(2025)]{Kosmyna2025}
+KOSMYNA, N.; HAUPTMANN, E.; YUAN, Y. T.; SITU, J.; LIAO, X.-H.; BERESNITZKY, A. V.; BRAUNSTEIN, I.; MAES, P. Your brain on ChatGPT: accumulation of cognitive debt when using an AI assistant for essay writing task. \emph{arXiv}, 2506.08872, 2025.
+
+\end{thebibliography}
+
+\end{document}
